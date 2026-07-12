@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: ksheera-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ksheera}
+    username: ${SPRING_DATASOURCE_USERNAME:ksheera}
+    password: ${SPRING_DATASOURCE_PASSWORD:change_me_local}
+  jpa:
+    hibernate:
+      # Dev: Hibernate manages the schema for fast iteration.
+      # Production: set to 'validate' and manage schema via Flyway migrations.
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: ${FLYWAY_ENABLED:false}
+    baseline-on-migrate: true
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  jwt:
+    secret: ${JWT_SECRET:dev-only-insecure-secret-change-me-please-32bytes-min}
+    access-ttl-minutes: ${JWT_ACCESS_TTL_MIN:30}
+    refresh-ttl-days: ${JWT_REFRESH_TTL_DAYS:30}
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:rzp_test_dummy}
+    key-secret: ${RAZORPAY_KEY_SECRET:dummy}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:dummy}
+    currency: INR
+  firebase:
+    credentials-path: ${FIREBASE_CREDENTIALS:}
+  whatsapp:
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    api-base: ${WHATSAPP_API_BASE:https://graph.facebook.com/v21.0}
+  ai:
+    base-url: ${AI_SERVICE_URL:http://localhost:8000}
+  farm:
+    name: ${FARM_NAME:Ksheera Dairy Farm}
+    latitude: ${FARM_LAT:12.9716}
+    longitude: ${FARM_LNG:77.5946}
+    address: ${FARM_ADDRESS:Bengaluru, Karnataka}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.ksheera: DEBUG

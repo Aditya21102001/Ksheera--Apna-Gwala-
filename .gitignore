@@ -1,0 +1,40 @@
+# Secrets / env
+.env
+*.local
+**/application-local.yml
+**/serviceAccountKey.json
+**/firebase-*.json
+
+# Java / Spring Boot
+backend/target/
+*.class
+.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+
+# Node / Angular
+frontend/node_modules/
+frontend/.angular/
+frontend/dist/
+npm-debug.log*
+
+# Python
+ai-service/.venv/
+ai-service/__pycache__/
+**/__pycache__/
+*.py[cod]
+ai-service/.pytest_cache/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data / logs
+*.log
+infra/pgdata/
