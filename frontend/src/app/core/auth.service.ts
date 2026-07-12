@@ -39,6 +39,30 @@ export class AuthService {
     this.user.set(null);
   }
 
+  private refreshing: Promise<boolean> | null = null;
+
+  /** Refreshes the access token using the stored refresh token. De-duplicates
+   *  concurrent calls (many simultaneous 401s) into a single in-flight request. */
+  tryRefresh(): Promise<boolean> {
+    if (this.refreshing) return this.refreshing;
+    const rt = localStorage.getItem(REFRESH_KEY);
+    if (!rt) return Promise.resolve(false);
+    this.refreshing = (async () => {
+      try {
+        const res = await firstValueFrom(
+          this.http.post<AuthResponse>(`${this.base}/auth/refresh`, { refreshToken: rt }),
+        );
+        this.persist(res);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        this.refreshing = null;
+      }
+    })();
+    return this.refreshing;
+  }
+
   private persist(res: AuthResponse): void {
     localStorage.setItem(TOKEN_KEY, res.accessToken);
     localStorage.setItem(REFRESH_KEY, res.refreshToken);

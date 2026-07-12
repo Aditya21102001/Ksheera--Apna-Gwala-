@@ -57,8 +57,11 @@ public class NotificationController {
 
     @PostMapping("/device-token/remove")
     @Transactional
-    public void removeToken(@RequestBody RegisterTokenRequest req) {
-        deviceTokens.deleteByToken(req.token());
+    public void removeToken(@AuthenticationPrincipal User user, @RequestBody RegisterTokenRequest req) {
+        // Only remove the token if it belongs to the caller (no cross-user deletion).
+        deviceTokens.findByToken(req.token())
+                .filter(dt -> dt.getUser().getId().equals(user.getId()))
+                .ifPresent(deviceTokens::delete);
     }
 
     @GetMapping

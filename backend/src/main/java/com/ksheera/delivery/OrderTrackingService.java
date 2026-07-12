@@ -55,8 +55,12 @@ public class OrderTrackingService {
         if (list == null) return;
         for (SseEmitter emitter : list) {
             try {
-                emitter.send(SseEmitter.event().name(eventName).data(data));
-            } catch (IOException e) {
+                // A status change and a GPS update can race on the same emitter;
+                // SseEmitter is not safe for concurrent writes, so serialize per emitter.
+                synchronized (emitter) {
+                    emitter.send(SseEmitter.event().name(eventName).data(data));
+                }
+            } catch (IOException | IllegalStateException e) {
                 remove(orderId, emitter);
             }
         }

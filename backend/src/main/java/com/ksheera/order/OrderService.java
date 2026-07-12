@@ -119,8 +119,21 @@ public class OrderService {
         if (target == OrderStatus.DELIVERED && order.getPaymentMethod() == PaymentMethod.COD) {
             order.setPaymentStatus(PaymentStatus.PAID);
         }
+        // Return reserved stock to inventory when an order is cancelled.
+        if (target == OrderStatus.CANCELLED) {
+            restoreStock(order);
+        }
         events.publishEvent(new OrderStatusChangedEvent(order.getId(), previous, target));
         return order;
+    }
+
+    private void restoreStock(Order order) {
+        for (OrderItem item : order.getItems()) {
+            Product product = item.getProduct();
+            if (product != null && product.getStockQuantity() != null) {
+                product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
+            }
+        }
     }
 
     @Transactional
@@ -165,7 +178,14 @@ public class OrderService {
     }
 
     private String generateOrderNumber() {
-        String suffix = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-        return "KSH-" + DAY.format(Instant.now()) + "-" + suffix;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+            String number = "KSH-" + DAY.format(Instant.now()) + "-" + suffix;
+            if (orders.findByOrderNumber(number).isEmpty()) {
+                return number;
+            }
+        }
+        // Astronomically unlikely — fall back to a full UUID suffix.
+        return "KSH-" + DAY.format(Instant.now()) + "-" + UUID.randomUUID().toString().replace("-", "").toUpperCase();
     }
 }

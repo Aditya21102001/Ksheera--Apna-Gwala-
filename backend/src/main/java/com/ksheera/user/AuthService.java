@@ -54,11 +54,14 @@ public class AuthService {
     }
 
     public AuthResponse refresh(String refreshToken) {
-        if (!jwtService.isValid(refreshToken)) {
+        if (!jwtService.isValid(refreshToken, "refresh")) {
             throw new ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "Invalid refresh token");
         }
         var userId = java.util.UUID.fromString(jwtService.extractUsername(refreshToken));
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(userId)
+                .filter(User::isEnabled)
+                .orElseThrow(() -> new ResponseStatusException(
+                        org.springframework.http.HttpStatus.UNAUTHORIZED, "Account is disabled"));
         return issueTokens(user);
     }
 

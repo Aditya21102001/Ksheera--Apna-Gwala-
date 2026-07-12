@@ -54,6 +54,7 @@ public class PromotionService {
 
     @Transactional
     public void recordRedemption(String code) {
-        repo.findByCodeIgnoreCase(code).ifPresent(p -> p.setTimesUsed(p.getTimesUsed() + 1));
+        // Atomic conditional increment — no lost updates, never exceeds usageLimit.
+        repo.incrementUsage(code);
     }
 }

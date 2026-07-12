@@ -25,7 +25,8 @@ spring:
     default-property-inclusion: non_null
 
 server:
-  port: 8080
+  # Bind to the platform-provided port (Render/Heroku set $PORT); default 8080 locally.
+  port: ${PORT:8080}
   servlet:
     context-path: /api
 
@@ -60,6 +61,11 @@ management:
     web:
       exposure:
         include: health,info
+  health:
+    # Redis is optional/unused; don't let it mark the service DOWN on platforms
+    # (Render/etc.) that gate traffic on /actuator/health.
+    redis:
+      enabled: false
 
 logging:
   level:

@@ -39,9 +39,10 @@ def popular_products(limit: int = 10) -> List[Dict[str, Any]]:
     return _rows(
         """
         SELECT p.id::text AS product_id, p.name,
-               COALESCE(SUM(oi.quantity), 0) AS total_qty
+               COALESCE(SUM(CASE WHEN o.status <> 'CANCELLED' THEN oi.quantity ELSE 0 END), 0) AS total_qty
         FROM products p
         LEFT JOIN order_items oi ON oi.product_id = p.id
+        LEFT JOIN orders o ON o.id = oi.order_id
         WHERE p.active = true
         GROUP BY p.id, p.name
         ORDER BY total_qty DESC, p.name ASC

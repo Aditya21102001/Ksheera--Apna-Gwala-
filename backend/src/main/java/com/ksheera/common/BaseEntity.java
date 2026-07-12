@@ -5,6 +5,7 @@ import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.data.annotation.CreatedDate;
@@ -31,4 +32,9 @@ public abstract class BaseEntity {
 
     @LastModifiedDate
     private Instant updatedAt;
+
+    /** Optimistic-lock version — serializes concurrent updates (payment confirm,
+     *  stock decrement, promo redemption, order transitions). */
+    @Version
+    private Long version;
 }

@@ -1,6 +1,6 @@
 import {
   Component, ChangeDetectionStrategy, inject, signal, input, effect,
-  afterNextRender, OnDestroy, ElementRef, viewChild,
+  OnDestroy, ElementRef, viewChild,
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import * as L from 'leaflet';
@@ -100,8 +100,12 @@ export class OrderTrack implements OnDestroy {
       const id = this.id();
       if (id) this.init(id);
     });
-    // Initialise the map after the view renders.
-    afterNextRender(() => this.setupMap());
+    // The map container lives inside @if(order()), so it only exists after the order
+    // loads. This effect re-runs when the viewChild signal resolves and inits the map then.
+    effect(() => {
+      const host = this.mapEl();
+      if (host && !this.map) this.setupMap(host.nativeElement);
+    });
   }
 
   private async init(id: string): Promise<void> {
@@ -109,9 +113,8 @@ export class OrderTrack implements OnDestroy {
     this.openStream(id);
   }
 
-  private async setupMap(): Promise<void> {
-    const el = this.mapEl()?.nativeElement;
-    if (!el || this.map) return;
+  private async setupMap(el: HTMLDivElement): Promise<void> {
+    if (this.map) return;
     const info = await firstValueFrom(this.farm.info());
     this.map = L.map(el).setView([info.latitude, info.longitude], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {

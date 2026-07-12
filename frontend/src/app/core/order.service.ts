@@ -41,8 +41,12 @@ export class OrderService {
     );
   }
 
-  /** SSE stream of status + delivery-location events for live tracking. */
+  /** SSE stream of status + delivery-location events for live tracking.
+   *  EventSource can't set headers, so the access token goes in the query string
+   *  (validated + ownership-checked server-side). */
   trackStream(orderId: string): EventSource {
-    return new EventSource(`${this.base}/orders/${orderId}/track`);
+    const token = localStorage.getItem('ksheera.accessToken') ?? '';
+    const qs = token ? `?token=${encodeURIComponent(token)}` : '';
+    return new EventSource(`${this.base}/orders/${orderId}/track${qs}`);
   }
 }

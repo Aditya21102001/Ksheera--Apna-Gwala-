@@ -41,9 +41,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = header.substring(7);
-        if (jwtService.isValid(token) && SecurityContextHolder.getContext().getAuthentication() == null) {
+        // Only accept access tokens (not refresh tokens) and only for enabled users.
+        if (jwtService.isValid(token, "access") && SecurityContextHolder.getContext().getAuthentication() == null) {
             UUID userId = UUID.fromString(jwtService.extractUsername(token));
-            userRepository.findById(userId).ifPresent(user -> authenticate(user, request));
+            userRepository.findById(userId)
+                    .filter(User::isEnabled)
+                    .ifPresent(user -> authenticate(user, request));
         }
 
         filterChain.doFilter(request, response);

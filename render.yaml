@@ -1,0 +1,76 @@
+# Render Blueprint — deploys the Spring Boot API + Python AI service as Docker web services.
+# Postgres is hosted on Neon (external), so no Render database is declared here.
+# Apply via Render Dashboard → New → Blueprint (point it at this repo).
+# Secrets marked `sync: false` are filled in the Render dashboard after first deploy.
+
+services:
+  # ── Spring Boot backend ────────────────────────────────────
+  - type: web
+    name: ksheera-backend
+    runtime: docker
+    plan: free
+    region: singapore            # nearest Render region to India; also: oregon, frankfurt
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/actuator/health
+    autoDeploy: true
+    envVars:
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=70.0"
+      - key: JWT_SECRET
+        generateValue: true      # Render generates a strong secret
+      # Neon Postgres (JDBC form) — paste from the Neon dashboard
+      - key: SPRING_DATASOURCE_URL
+        sync: false              # jdbc:postgresql://<host>/<db>?sslmode=require
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      # Razorpay
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      # Notifications (optional — app degrades gracefully if unset)
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      # Path to a Render "Secret File" holding the Firebase service-account JSON
+      - key: FIREBASE_CREDENTIALS
+        sync: false              # e.g. /etc/secrets/firebase-serviceAccount.json
+      # URLs — set after the other services exist
+      - key: AI_SERVICE_URL
+        sync: false              # https://ksheera-ai.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false              # https://<your-app>.vercel.app
+      # Farm location shown on the map
+      - key: FARM_LAT
+        value: "12.9716"
+      - key: FARM_LNG
+        value: "77.5946"
+      - key: FARM_ADDRESS
+        value: "Bengaluru, Karnataka"
+
+  # ── Python AI service (FastAPI + LangChain) ────────────────
+  - type: web
+    name: ksheera-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./ai-service/Dockerfile
+    dockerContext: ./ai-service
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: AI_MODEL
+        value: claude-opus-4-8   # set to claude-sonnet-5 for lower cost
+      - key: ANTHROPIC_API_KEY
+        sync: false              # optional — chat/promo-copy fall back if unset
+      # Neon Postgres (SQLAlchemy/psycopg2 form) — the raw postgresql:// URL
+      - key: DATABASE_URL
+        sync: false              # postgresql://<user>:<pass>@<host>/<db>?sslmode=require
+      - key: CORS_ORIGINS
+        sync: false              # https://<your-app>.vercel.app,https://ksheera-backend.onrender.com

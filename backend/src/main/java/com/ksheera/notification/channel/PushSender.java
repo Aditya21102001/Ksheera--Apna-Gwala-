@@ -44,10 +44,9 @@ public class PushSender {
             return false;
         } catch (FirebaseMessagingException e) {
             var code = e.getMessagingErrorCode();
-            boolean unregistered = code != null && switch (code) {
-                case UNREGISTERED, INVALID_ARGUMENT -> true;
-                default -> false;
-            };
+            // Prune ONLY when FCM says the token is truly gone. INVALID_ARGUMENT can also
+            // mean a transient malformed payload, so deleting on it would drop valid tokens.
+            boolean unregistered = code == com.google.firebase.messaging.MessagingErrorCode.UNREGISTERED;
             log.warn("Push failed (code={}) for token {}: {}", code, token, e.getMessage());
             return unregistered;
         }

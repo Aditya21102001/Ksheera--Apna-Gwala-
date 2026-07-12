@@ -12,8 +12,10 @@ import com.ksheera.subscription.dto.SubscriptionDtos.CreateSubscriptionRequest;
 import com.ksheera.user.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,12 +36,14 @@ public class SubscriptionService {
     private final SubscriptionRepository subscriptions;
     private final ProductRepository products;
     private final OrderService orderService;
+    private final SubscriptionService self;
 
     public SubscriptionService(SubscriptionRepository subscriptions, ProductRepository products,
-                               OrderService orderService) {
+                               OrderService orderService, @Lazy SubscriptionService self) {
         this.subscriptions = subscriptions;
         this.products = products;
         this.orderService = orderService;
+        this.self = self;
     }
 
     @Transactional
@@ -80,22 +84,32 @@ public class SubscriptionService {
     /**
      * Runs every day at 21:00 IST: for each active subscription due on/before today,
      * generate an order and advance the schedule.
+     * Each subscription is processed in its OWN transaction (via the self proxy) so a
+     * single failure only skips that subscription instead of rolling back the whole run.
      */
     @Scheduled(cron = "0 0 21 * * *", zone = "Asia/Kolkata")
-    @Transactional
     public void generateDueOrders() {
         LocalDate today = LocalDate.now(ZONE);
-        List<Subscription> due = subscriptions
-                .findByStatusAndNextDeliveryDateLessThanEqual(Subscription.Status.ACTIVE, today);
-        log.info("Subscription generator: {} due subscription(s) for {}", due.size(), today);
-        for (Subscription sub : due) {
+        List<UUID> dueIds = subscriptions
+                .findByStatusAndNextDeliveryDateLessThanEqual(Subscription.Status.ACTIVE, today)
+                .stream().map(Subscription::getId).toList();
+        log.info("Subscription generator: {} due subscription(s) for {}", dueIds.size(), today);
+        for (UUID id : dueIds) {
             try {
-                orderService.placeOrder(sub.getCustomer(), toOrderRequest(sub));
-                sub.setNextDeliveryDate(sub.advanceFrom(sub.getNextDeliveryDate()));
+                self.processDueSubscription(id);
             } catch (Exception e) {
-                log.error("Failed to generate order for subscription {}", sub.getId(), e);
+                log.error("Failed to generate order for subscription {}", id, e);
             }
         }
+    }
+
+    /** Generates one order and advances the schedule in an isolated transaction. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void processDueSubscription(UUID subscriptionId) {
+        Subscription sub = subscriptions.findById(subscriptionId).orElse(null);
+        if (sub == null || sub.getStatus() != Subscription.Status.ACTIVE) return;
+        orderService.placeOrder(sub.getCustomer(), toOrderRequest(sub));
+        sub.setNextDeliveryDate(sub.advanceFrom(sub.getNextDeliveryDate()));
     }
 
     private PlaceOrderRequest toOrderRequest(Subscription sub) {

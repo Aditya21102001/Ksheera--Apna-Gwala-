@@ -32,6 +32,7 @@ public class JwtService {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(user.getId().toString())
+                .claim("type", "access")
                 .claim("email", user.getEmail())
                 .claim("role", user.getRole().name())
                 .claim("name", user.getFullName())
@@ -60,6 +61,24 @@ public class JwtService {
         try {
             Claims claims = parse(token);
             return claims.getExpiration().after(new Date());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Validates signature + expiry AND that the token is of the expected kind
+     * ("access" or "refresh"). Prevents a long-lived refresh token from being
+     * replayed as a Bearer access token. Legacy tokens with no "type" claim are
+     * treated as "access".
+     */
+    public boolean isValid(String token, String expectedType) {
+        try {
+            Claims claims = parse(token);
+            if (!claims.getExpiration().after(new Date())) return false;
+            Object type = claims.get("type");
+            String actual = type == null ? "access" : type.toString();
+            return expectedType.equals(actual);
         } catch (Exception e) {
             return false;
         }

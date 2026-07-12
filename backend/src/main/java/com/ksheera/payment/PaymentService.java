@@ -53,8 +53,18 @@ public class PaymentService {
         if (order.getPaymentMethod() != PaymentMethod.RAZORPAY) {
             throw new ResponseStatusException(BAD_REQUEST, "Order is not a Razorpay order");
         }
+        if (order.getPaymentStatus() == PaymentStatus.PAID) {
+            throw new ResponseStatusException(BAD_REQUEST, "Order is already paid");
+        }
 
         long amountPaise = order.getTotal().movePointRight(2).longValueExact();
+
+        // Reuse the existing Razorpay order on a repeat checkout instead of orphaning it.
+        if (order.getRazorpayOrderId() != null) {
+            return new CheckoutSession(order.getRazorpayOrderId(), props.razorpay().keyId(), amountPaise,
+                    props.razorpay().currency(), order.getOrderNumber(),
+                    user.getFullName(), user.getEmail(), user.getPhone());
+        }
         try {
             JSONObject request = new JSONObject()
                     .put("amount", amountPaise)
@@ -128,14 +138,30 @@ public class PaymentService {
         }
         String razorpayOrderId = payment.optString("order_id");
         String paymentId = payment.optString("id");
+        long capturedPaise = payment.optLong("amount", -1);
 
         orders.findByRazorpayOrderId(razorpayOrderId).ifPresent(order -> {
             if ("payment.captured".equals(type)) {
+                if (!amountMatches(order, capturedPaise)) {
+                    log.warn("Webhook amount mismatch for {}: captured {} paise, expected {}",
+                            order.getOrderNumber(), capturedPaise, order.getTotal());
+                    return;
+                }
                 markPaid(order, paymentId);
             } else if ("payment.failed".equals(type)) {
-                order.setPaymentStatus(PaymentStatus.FAILED);
+                // Never override a genuinely paid/refunded order — a late/duplicate
+                // failed event for an earlier declined attempt must not undo capture.
+                if (order.getPaymentStatus() == PaymentStatus.PENDING) {
+                    order.setPaymentStatus(PaymentStatus.FAILED);
+                }
             }
         });
+    }
+
+    private boolean amountMatches(Order order, long capturedPaise) {
+        if (capturedPaise < 0) return true; // amount absent in payload — don't block
+        long expected = order.getTotal().movePointRight(2).longValueExact();
+        return capturedPaise == expected;
     }
 
     private void markPaid(Order order, String paymentId) {
